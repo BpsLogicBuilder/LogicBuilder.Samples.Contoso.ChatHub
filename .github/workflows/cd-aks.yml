@@ -2,7 +2,7 @@ on: [workflow_dispatch]
 name: Deploy to AKS
 
 env:
-  DOTNET_VERSION: "10.0.x"
+  DOTNET_VERSION: "11.0.x"
   NODE_VERSION: "22.x"
   PROJECT_NAME: "LogicBuilder.Samples.Contoso.ChatHub"
 
@@ -117,6 +117,41 @@ jobs:
           echo "contoso_chat_hub_serviceaccount_name=$CONTOSO_CHAT_HUB_SERVICEACCOUNT_NAME" >> $GITHUB_OUTPUT
           echo "azure_ai_foundry_project_endpoint=$AZURE_AI_FOUNDRY_PROJECT_ENDPOINT" >> $GITHUB_OUTPUT
 
+    - name: Get AKS Credentials
+      env:
+        RESOURCE_GROUP: ${{ secrets.AZURE_RG_CONTOSO_AKS }}
+        AKS_CLUSTER_NAME: ${{ steps.get_deployment_outputs.outputs.aks_cluster_name }}
+      run: |
+        az aks get-credentials --resource-group ${{ env.RESOURCE_GROUP }} --name ${{ env.AKS_CLUSTER_NAME }}
+
+    - name: Get Current Deployment Details
+      id: current_deployment
+      env:
+         CONTOSO_APP_NAMESPACE: ${{ steps.get_deployment_outputs.outputs.contoso_app_namespace }}
+      run: |
+        SERVICE_NAME="contoso-chat-hub"
+        DEPLOYMENT_PREFIX="contoso-chat-hub"
+
+        CURRENT_SLOT=$(kubectl get service "$SERVICE_NAME" -n "${{ env.CONTOSO_APP_NAMESPACE }}" -o jsonpath='{.spec.selector.slot}')
+        if [ -z "$CURRENT_SLOT" ]; then
+          echo "No active slot found. Defaulting to blue."
+          CURRENT_SLOT="blue"
+        fi
+        
+        ACTIVE_DEPLOYMENT="${DEPLOYMENT_PREFIX}-${CURRENT_SLOT}"
+
+        if kubectl get deployment "$ACTIVE_DEPLOYMENT" -n "${{ env.CONTOSO_APP_NAMESPACE }}" >/dev/null 2>&1; then
+          echo "Deployment exists"
+          CURRENT_IMAGE=$(kubectl get deployment "$ACTIVE_DEPLOYMENT" -n "${{ env.CONTOSO_APP_NAMESPACE }}" -o jsonpath='{.spec.template.spec.containers[0].image}')
+          CURRENT_TAG="${CURRENT_IMAGE##*:}"
+        else
+          echo "Deployment does not exist"
+          CURRENT_TAG="latest"
+        fi
+
+        echo "current_slot=$CURRENT_SLOT" >> "$GITHUB_OUTPUT"
+        echo "current_tag=$CURRENT_TAG" >> "$GITHUB_OUTPUT"
+
     - name: Build and Upload Image
       env:
         IMAGE_TAG: "v1.0.${{ github.run_number }}"
@@ -126,15 +161,10 @@ jobs:
         echo "ACR NAME ${{ env.ACR_NAME }}"
         az acr build --registry ${{ env.ACR_NAME }} --image ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} --image ${{ env.IMAGE_NAME }}:latest --file ./Contoso.ChatHub/Dockerfile .
 
-    - name: Get AKS Credentials
-      env:
-        RESOURCE_GROUP: ${{ secrets.AZURE_RG_CONTOSO_AKS }}
-        AKS_CLUSTER_NAME: ${{ steps.get_deployment_outputs.outputs.aks_cluster_name }}
-      run: |
-        az aks get-credentials --resource-group ${{ env.RESOURCE_GROUP }} --name ${{ env.AKS_CLUSTER_NAME }}
-
     - name: Deploy Manifext
       env:
+        ACTIVE_SLOT: ${{ steps.current_deployment.outputs.current_slot }}
+        ACTIVE_TAG: ${{ steps.current_deployment.outputs.current_tag }}
         ACR_NAME: ${{ steps.get_deployment_outputs.outputs.acr_name }}
         APP_CONFIG_ENDPOINT: ${{ steps.get_deployment_outputs.outputs.app_config_endpoint }}
         IMAGE_TAG: "v1.0.${{ github.run_number }}"
@@ -142,10 +172,24 @@ jobs:
         CONTOSO_CHAT_HUB_SERVICEACCOUNT_NAME: ${{ steps.get_deployment_outputs.outputs.contoso_chat_hub_serviceaccount_name }}
         AZURE_AI_FOUNDRY_PROJECT_ENDPOINT: ${{ steps.get_deployment_outputs.outputs.azure_ai_foundry_project_endpoint }}
       run: |
+  
+        if [ "${{ env.ACTIVE_SLOT }}" == "blue" ]; then
+          TARGET_SLOT="green"
+          GREEN_IMAGE_TAG="${{ env.IMAGE_TAG }}"
+          BLUE_IMAGE_TAG="${{ env.ACTIVE_TAG }}"
+        else
+          TARGET_SLOT="blue"
+          GREEN_IMAGE_TAG="${{ env.ACTIVE_TAG }}"
+          BLUE_IMAGE_TAG="${{ env.IMAGE_TAG }}"
+        fi
+
         sed -e "s|ACR_NAME|${{ env.ACR_NAME }}|g" \
         -e "s|APP_CONFIG_ENDPOINT|${{ env.APP_CONFIG_ENDPOINT }}|g" \
+        -e "s|GREEN_IMG_TAG|$GREEN_IMAGE_TAG|g" \
+        -e "s|BLUE_IMG_TAG|$BLUE_IMAGE_TAG|g" \
         -e "s|IMAGE_TAG|${{ env.IMAGE_TAG }}|g" \
         -e "s|CONTOSO_APP_NAMESPACE|${{ env.CONTOSO_APP_NAMESPACE }}|g" \
         -e "s|CONTOSO_CHAT_HUB_SERVICEACCOUNT_NAME|${{ env.CONTOSO_CHAT_HUB_SERVICEACCOUNT_NAME }}|g" \
         -e "s|FOUNDRY-PROJECT-ENDPOINT|${{ env.AZURE_AI_FOUNDRY_PROJECT_ENDPOINT }}|g" \
         infrastructure/aks/deployment.yaml | kubectl apply -f - -n ${{ env.CONTOSO_APP_NAMESPACE }}
+        kubectl patch service contoso-chat-hub -n ${{ env.CONTOSO_APP_NAMESPACE }} -p "{\"spec\":{\"selector\":{\"app\":\"contoso-chat-hub\",\"slot\":\"$TARGET_SLOT\"}}}"
