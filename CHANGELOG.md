@@ -1,3 +1,4 @@
+* 2026-12-21 - AB#279: .NET 11 the Docker base images.
 * 2026-12-21 - AB#279: Blue/Green deployment for Contoso.ChatHub.
 * 2026-11-17 - AB#269: Fix test failures.
 * 2026-11-17 - AB#269: Turn on Application Insights.
