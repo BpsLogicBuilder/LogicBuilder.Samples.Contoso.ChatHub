@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -25,7 +25,7 @@
   </ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="AutoMapper" Version="16.3.0" />
+		<PackageReference Include="AutoMapper" Version="17.0.0" />
 		<PackageReference Include="LogicBuilder.App.AI.Utils" Version="1.0.2" />
 	</ItemGroup>
 
