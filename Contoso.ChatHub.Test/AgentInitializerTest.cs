@@ -12,17 +12,25 @@ namespace Contoso.ChatHub.Test
 {
     public class AgentInitializerTest
     {
-        private static (AgentInitializer initializer, Mock<IGetAgentFlowHelper> flowHelperMock) CreateInitializer(GetAgentResponse response)
+        private static (AgentInitializer initializer, Mock<IGetAgentFlowHelper> flowHelperMock) CreateInitializer(GetAgentResponse response, AddAgentEvaluationResponse agentEvaluationResponse)
         {
             var flowHelperMock = new Mock<IGetAgentFlowHelper>();
             flowHelperMock
                 .Setup(f => f.RunFlow(It.IsAny<GetAgentRequest>()))
                 .Returns(response);
 
+            var agentEvaluationFlowHelperMock = new Mock<IAddAgentEvaluationFlowHelper>();
+            agentEvaluationFlowHelperMock
+                .Setup(f => f.RunFlow(It.IsAny<AddAgentEvaluationRequest>()))
+                .Returns(agentEvaluationResponse);
+
             var serviceProviderMock = new Mock<IServiceProvider>();
             serviceProviderMock
                 .Setup(sp => sp.GetService(typeof(IGetAgentFlowHelper)))
                 .Returns(flowHelperMock.Object);
+            serviceProviderMock
+                .Setup(sp => sp.GetService(typeof(IAddAgentEvaluationFlowHelper)))
+                .Returns(agentEvaluationFlowHelperMock.Object);
 
             var environmentMock = new MockEnvironment();
 
@@ -58,7 +66,8 @@ namespace Contoso.ChatHub.Test
                 .Build();
 
             var response = new GetAgentResponse { AIAgent = agentMock.Object };
-            var (initializer, _) = CreateInitializer(response);
+            var agentEvaluationResponse = new AddAgentEvaluationResponse { };
+            var (initializer, _) = CreateInitializer(response, agentEvaluationResponse);
 
             initializer.Inilitialize("some-agent");
             
@@ -69,7 +78,8 @@ namespace Contoso.ChatHub.Test
         public void Inilitialize_ThrowsInvalidOperationException_WhenGetAgentResponseAIAgent_IsNull()
         {
             var response = new GetAgentResponse { AIAgent = null };
-            var (initializer, _) = CreateInitializer(response);
+            var agentEvaluationResponse = new AddAgentEvaluationResponse { };
+            var (initializer, _) = CreateInitializer(response, agentEvaluationResponse);
             Assert.Throws<InvalidOperationException>(() => initializer.Inilitialize("some-agent"));
         }
 
@@ -78,7 +88,8 @@ namespace Contoso.ChatHub.Test
         {
             var agentMock = new Mock<AIAgent>();
             var response = new GetAgentResponse { AIAgent = agentMock.Object };
-            var (initializer, flowHelperMock) = CreateInitializer(response);
+            var agentEvaluationResponse = new AddAgentEvaluationResponse { };
+            var (initializer, flowHelperMock) = CreateInitializer(response, agentEvaluationResponse);
 
             initializer.Inilitialize("agent-123");
 
@@ -92,16 +103,25 @@ namespace Contoso.ChatHub.Test
         {
             var agentMock = new Mock<AIAgent>();
             var response = new GetAgentResponse { AIAgent = agentMock.Object };
+            var agentEvaluationResponse = new AddAgentEvaluationResponse { };
 
             var flowHelperMock = new Mock<IGetAgentFlowHelper>();
             flowHelperMock
                 .Setup(f => f.RunFlow(It.IsAny<GetAgentRequest>()))
                 .Returns(response);
 
+            var agentEvaluationFlowHelperMock = new Mock<IAddAgentEvaluationFlowHelper>();
+            agentEvaluationFlowHelperMock
+                .Setup(f => f.RunFlow(It.IsAny<AddAgentEvaluationRequest>()))
+                .Returns(agentEvaluationResponse);
+
             var serviceProviderMock = new Mock<IServiceProvider>();
             serviceProviderMock
                 .Setup(sp => sp.GetService(typeof(IGetAgentFlowHelper)))
                 .Returns(flowHelperMock.Object);
+            serviceProviderMock
+                .Setup(sp => sp.GetService(typeof(IAddAgentEvaluationFlowHelper)))
+                .Returns(agentEvaluationFlowHelperMock.Object);
 
             var scopeMock = new Mock<IServiceScope>();
             scopeMock.Setup(s => s.ServiceProvider).Returns(serviceProviderMock.Object);

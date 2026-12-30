@@ -27,6 +27,9 @@ namespace Contoso.ChatHub
                     cfg.EnableSensitiveData = environment.IsDevelopment();
                 })
                 .Build();
+
+            IAddAgentEvaluationFlowHelper addAgentEvaluationFlowHelper = scope.ServiceProvider.GetRequiredService<IAddAgentEvaluationFlowHelper>();
+            addAgentEvaluationFlowHelper.RunFlow(new AddAgentEvaluationRequest("addagentevaluation"));
         }
     }
 }

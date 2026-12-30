@@ -2,6 +2,7 @@
   <Folder Name="/Infra/">
     <File Path="infrastructure/BicepCli_contosochathub.txt" />
     <File Path="infrastructure/contosochathub.bicep" />
+    <File Path="README.md" />
   </Folder>
   <Folder Name="/Infra/aks/">
     <File Path="infrastructure/aks/deployment.yaml" />

@@ -2,9 +2,6 @@
 using LogicBuilder.App.AI.Utils.Interfaces;
 using LogicBuilder.App.Utils.Rules;
 using LogicBuilder.RulesDirector;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 #pragma warning disable IDE0130 //Microsoft recommended namespace for service registrations
 namespace Microsoft.Extensions.DependencyInjection
